@@ -1,4 +1,25 @@
-# ControlProduccionV10
+# Gestion de Salas de Reunion (Angular MVC)
+
+Aplicacion SPA en Angular que aplica el patron MVC para gestionar salas de reunion y reservas en memoria.
+
+## Reglas de negocio implementadas
+
+- La capacidad de una sala debe ser mayor a 0.
+- Una sala en mantenimiento siempre queda como no disponible.
+- La hora de inicio de una reserva debe ser menor que la hora de fin.
+- Las reservas solo se permiten en horario laboral: 08:00 a 18:00.
+- No se permite reservar salas no disponibles.
+- No se permiten reservas solapadas para la misma sala y fecha.
+
+## Estructura MVC usada
+
+- **Modelo**: `src/app/models/sala.model.ts`, `src/app/models/reserva.model.ts`
+- **Controlador/Servicio**: `src/services/reserva.service.ts`
+- **Vista + Interaccion**: `src/app/app.html`, `src/app/app.ts`
+
+---
+
+## Proyecto Angular (base)
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.1.0.
 

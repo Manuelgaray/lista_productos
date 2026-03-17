@@ -1,8 +1,9 @@
-import { Component, signal } from '@angular/core';
+import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { OrdenService } from '../services/orden.service';
-import { OrdenProduccion } from './models/orden-produccion.model';
+import { Reserva } from './models/reserva.model';
+import { Sala } from './models/sala.model';
+import { ReservaService } from '../services/reserva.service';
 
 @Component({
   selector: 'app-root',
@@ -11,47 +12,127 @@ import { OrdenProduccion } from './models/orden-produccion.model';
   styleUrl: './app.css',
 })
 export class App {
-  // Variable reactiva que Angular actualizará automáticamente si cambia.
-  // protected readonly title = signal('control-produccion-v1.0');
+  salas: Sala[] = [];
+  reservas: Reserva[] = [];
 
-  ordenes: OrdenProduccion[] = [];
-  nuevaCantidad = 0;
-
-  constructor(private ordenService: OrdenService) {
-    this.ordenes = this.ordenService.getOrdenes();
+  get totalSalasDisponibles(): number {
+    return this.salas.filter((sala) => sala.disponible).length;
   }
 
-  iniciar(orden: OrdenProduccion) {
-    orden.mensaje = '';
+  get totalSalasEnMantenimiento(): number {
+    return this.salas.length - this.totalSalasDisponibles;
+  }
+
+  formularioReserva = {
+    nombreUsuario: '',
+    idSala: null as number | null,
+    fecha: '',
+    horaInicio: '',
+    horaFin: '',
+  };
+
+  mensajeExito = '';
+  mensajeError = '';
+
+  constructor(private reservaService: ReservaService) {
+    this.cargarDatos();
+  }
+
+  registrarReserva(): void {
+    this.limpiarMensajes();
+
     try {
-      this.ordenService.iniciarOrden(orden);
-      orden.mensaje = 'Orden iniciada correctamente';
-    } catch (error: any) {
-      orden.mensaje = error.message;
+      if (this.formularioReserva.idSala === null) {
+        throw new Error('Debes seleccionar una sala.');
+      }
+
+      if (!this.formularioReserva.nombreUsuario.trim()) {
+        throw new Error('Debes indicar el nombre del usuario.');
+      }
+
+      if (!this.formularioReserva.fecha) {
+        throw new Error('Debes seleccionar una fecha para la reserva.');
+      }
+
+      const fechaFormateada = this.formatearFechaDiaMesAnio(this.formularioReserva.fecha);
+
+      this.reservaService.registrarReserva({
+        nombreUsuario: this.formularioReserva.nombreUsuario,
+        idSala: this.formularioReserva.idSala,
+        fecha: fechaFormateada,
+        horaInicio: this.formularioReserva.horaInicio,
+        horaFin: this.formularioReserva.horaFin,
+      });
+
+      this.mensajeExito = 'Reserva registrada correctamente.';
+      this.limpiarFormulario();
+      this.cargarDatos();
+    } catch (error: unknown) {
+      this.mensajeError = error instanceof Error ? error.message : 'Ocurrio un error inesperado.';
     }
   }
 
-  finalizar(orden: OrdenProduccion) {
-    orden.mensaje = '';
+  cancelarReserva(idReserva: number): void {
+    this.limpiarMensajes();
+
     try {
-      this.ordenService.finalizarOrden(orden);
-      orden.mensaje = 'Orden finalizada correctamente';
-    } catch (error: any) {
-      orden.mensaje = error.message;
+      this.reservaService.cancelarReserva(idReserva);
+      this.mensajeExito = 'Reserva cancelada correctamente.';
+      this.cargarDatos();
+    } catch (error: unknown) {
+      this.mensajeError = error instanceof Error ? error.message : 'Ocurrio un error inesperado.';
     }
   }
 
-  /* actualizarCantidad() {
-    this.orden.cantidad = this.nuevaCantidad;
-  } */
+  cambiarEstadoMantenimiento(sala: Sala): void {
+    this.limpiarMensajes();
 
-  /*  
- 
- // No es necesario el metodo Angular actualiza 
- // automáticamente el modelo cuando el usuario 
- // cambia el valor del input con two-way binding
- 
- actualizarCantidad(orden: OrdenProduccion) {
-    orden.cantidad = this.nuevaCantidad;
-  } */
+    try {
+      if (sala.disponible) {
+        this.reservaService.ponerSalaEnMantenimiento(sala.idSala);
+        this.mensajeExito = `La sala ${sala.nombreSala} se marco en mantenimiento.`;
+      } else {
+        this.reservaService.habilitarSala(sala.idSala);
+        this.mensajeExito = `La sala ${sala.nombreSala} quedo disponible.`;
+      }
+
+      this.cargarDatos();
+    } catch (error: unknown) {
+      this.mensajeError = error instanceof Error ? error.message : 'Ocurrio un error inesperado.';
+    }
+  }
+
+  private cargarDatos(): void {
+    this.salas = this.reservaService.getSalas();
+    this.reservas = this.reservaService.getReservas();
+  }
+
+  private limpiarMensajes(): void {
+    this.mensajeExito = '';
+    this.mensajeError = '';
+  }
+
+  private limpiarFormulario(): void {
+    this.formularioReserva = {
+      nombreUsuario: '',
+      idSala: null,
+      fecha: '',
+      horaInicio: '',
+      horaFin: '',
+    };
+  }
+
+  private formatearFechaDiaMesAnio(fecha: string): string {
+    const partes = fecha.split('-');
+    if (partes.length !== 3) {
+      return fecha;
+    }
+
+    if (partes[0].length === 4) {
+      const [anio, mes, dia] = partes;
+      return `${dia}-${mes}-${anio}`;
+    }
+
+    return fecha;
+  }
 }
